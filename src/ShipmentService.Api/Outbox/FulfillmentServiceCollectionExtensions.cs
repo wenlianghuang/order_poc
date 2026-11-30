@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ShipmentService.Security;
 using ShipmentService.Shipments;
 
 namespace ShipmentService.Outbox;
@@ -15,10 +16,13 @@ public static class FulfillmentServiceCollectionExtensions
         if (!Uri.TryCreate(baseAddress, UriKind.Absolute, out var address))
             throw new InvalidOperationException($"{BaseAddressKey} is missing or not an absolute URI.");
 
+        var apiKey = ServiceApiKey.ReadRequired(configuration);
+
         services.AddHttpClient(OrderFulfillmentHandler.HttpClientName, client =>
         {
             client.BaseAddress = address;
             client.Timeout = TimeSpan.FromSeconds(5);
+            client.DefaultRequestHeaders.Add(ServiceApiKey.HeaderName, apiKey);
         });
 
         AddHandler(services, FulfillmentNoticeTypes.Pending);

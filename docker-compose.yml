@@ -25,6 +25,7 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=orderservice;Username=postgres;Password=postgres
       Shipments__BaseAddress: http://shipment:5065
+      ServiceAuth__ApiKey: order-shipment-dev-api-key
       ASPNETCORE_ENVIRONMENT: Development
     depends_on:
       postgres:
@@ -40,6 +41,7 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=shipments;Username=postgres;Password=postgres
       Orders__BaseAddress: http://order:5064
+      ServiceAuth__ApiKey: order-shipment-dev-api-key
       ASPNETCORE_ENVIRONMENT: Development
     depends_on:
       postgres:

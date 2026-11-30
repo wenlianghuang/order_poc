@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ShipmentService.Endpoints;
 using ShipmentService.Outbox;
 using ShipmentService.Persistence;
+using ShipmentService.Security;
 using ShipmentService.Shipments;
 using ShipmentAppService = ShipmentService.Shipments.ShipmentService;
 
@@ -14,6 +15,7 @@ builder.Services.AddDbContext<ShipmentDbContext>(options => options.UseNpgsql(co
 builder.Services.AddScoped<IShipmentRepository, ShipmentRepository>();
 builder.Services.AddScoped<IShipmentOutbox, ShipmentOutboxWriter>();
 builder.Services.AddScoped<ShipmentAppService>();
+builder.Services.AddServiceAuth(builder.Configuration);
 builder.Services.AddFulfillmentProcessing(builder.Configuration);
 builder.Services.AddHostedService<FulfillmentOutboxWorker>();
 builder.Services.AddOpenApi();

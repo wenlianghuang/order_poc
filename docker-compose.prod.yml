@@ -22,6 +22,7 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: ${ORDER_DB:?ORDER_DB is required}
       Shipments__BaseAddress: http://shipment:5065
+      ServiceAuth__ApiKey: ${SERVICE_AUTH_API_KEY:?SERVICE_AUTH_API_KEY is required}
       Auth__Issuer: ${AUTH_ISSUER:-OrderService}
       Auth__Audience: ${AUTH_AUDIENCE:-OrderService}
       Auth__SigningKey: ${AUTH_SIGNING_KEY:?AUTH_SIGNING_KEY is required}
@@ -39,6 +40,7 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: ${SHIPMENT_DB:?SHIPMENT_DB is required}
       Orders__BaseAddress: http://order:5064
+      ServiceAuth__ApiKey: ${SERVICE_AUTH_API_KEY:?SERVICE_AUTH_API_KEY is required}
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
     ports:
       - "${SHIPMENT_PORT:-5065}:5065"

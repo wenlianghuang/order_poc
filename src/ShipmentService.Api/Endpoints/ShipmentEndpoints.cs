@@ -1,3 +1,4 @@
+using ShipmentService.Security;
 using ShipmentService.Shipments;
 using ShipmentAppService = ShipmentService.Shipments.ShipmentService;
 
@@ -26,7 +27,7 @@ public static class ShipmentEndpoints
                 AcceptDeliveryResult.InvalidInput invalid => Results.ValidationProblem(invalid.Errors),
                 _ => throw new InvalidOperationException("Unexpected delivery result.")
             };
-        });
+        }).RequireServiceApiKey();
 
         app.MapPost("/shipments/{id:guid}/pack", async (Guid id, ShipmentAppService shipments, CancellationToken cancellationToken) =>
         {

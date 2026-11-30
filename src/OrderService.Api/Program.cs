@@ -13,6 +13,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddJwtAuth(builder.Configuration);
+builder.Services.AddServiceAuth(builder.Configuration);
 builder.Services.AddOrderServiceOpenApi();
 
 var app = builder.Build();

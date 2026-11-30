@@ -81,6 +81,7 @@ curl -sS -D - -o /tmp/register.json \
 | `DEPLOY_SSH_KEY` | 這把部署專用私鑰的全文，含 `BEGIN` 和 `END` 兩行 |
 | `POSTGRES_PASSWORD` | Postgres 密碼。不能有 `;`、`$`、引號、反斜線、空白或換行 |
 | `AUTH_SIGNING_KEY` | JWT 簽章鑰匙，至少 32 bytes。不能有 `$`、引號、反斜線、空白或換行 |
+| `SERVICE_AUTH_API_KEY` | Order ↔ Shipment 共用的 `X-Api-Key`，至少 16 bytes。不能有 `$`、引號、反斜線、空白或換行 |
 
 可以不填，不填就用括號裡的預設：
 
@@ -90,14 +91,15 @@ curl -sS -D - -o /tmp/register.json \
 | `DEPLOY_PATH` | 該帳號家目錄下的 `order-poc` |
 | `DEPLOY_KNOWN_HOSTS` | 第一次連線時接受伺服器的 host key |
 
-`POSTGRES_PASSWORD` 和 `AUTH_SIGNING_KEY` 在本機產生再貼上。下面這兩行的輸出各自整段複製，不要加引號，也不要自己換行：
+`POSTGRES_PASSWORD`、`AUTH_SIGNING_KEY`、`SERVICE_AUTH_API_KEY` 在本機產生再貼上。下面這三行的輸出各自整段複製，不要加引號，也不要自己換行：
 
 ```bash
 openssl rand -base64 24 | tr -d '/+='
 openssl rand -base64 48 | tr -d '/+='
+openssl rand -base64 24 | tr -d '/+='
 ```
 
-第一行當資料庫密碼，第二行當簽章鑰匙。
+第一行當資料庫密碼，第二行當簽章鑰匙，第三行當服務間 API key。本機 `~/order-poc/.env` 也要有同一組 `SERVICE_AUTH_API_KEY`。
 
 Deploy 這個 job 綁的環境名稱是 `production`。到 **Settings → Environments**，新增一個名字就叫 `production` 的環境。若在這個環境加上 Required reviewers，標籤推上去之後，部署會停在等你在 Actions 頁面按核准，兩張映像仍會先推上 GHCR。
 
@@ -220,7 +222,7 @@ Postgres 的資料在 Docker volume `orderservice-pg`。同一台機器再部署
 
 推 `v*` 之後 CI 是綠的，伺服器卻沒有換版本，打開 deploy job 的 **Check deploy secrets**。log 寫著 `DEPLOY_HOST, DEPLOY_USER, or DEPLOY_SSH_KEY is unset. Skipping deploy.` 就是三個 SSH secret 至少缺一個。補上之後用 **Deploy → Run workflow**，`image_tag` 填剛剛那個 `v1.0.0`，不必重打標籤。
 
-`POSTGRES_PASSWORD` 或 `AUTH_SIGNING_KEY` 是空的、太短，或含有不允許的字元時，job 會在 **Write env file** 失敗，伺服器上的舊容器保持原樣。到 secret 改掉再開一次手動部署。
+`POSTGRES_PASSWORD`、`AUTH_SIGNING_KEY` 或 `SERVICE_AUTH_API_KEY` 是空的、太短，或含有不允許的字元時，job 會在 **Write env file** 失敗，伺服器上的舊容器保持原樣。到 secret 改掉再開一次手動部署。
 
 ## What the server runs
 

@@ -23,7 +23,7 @@ public static class OrderEndpoints
                 RecordFulfillmentResult.NotFound => Results.NotFound(),
                 _ => throw new InvalidOperationException("Unexpected fulfillment result.")
             };
-        });
+        }).RequireServiceApiKey();
 
         var group = app.MapGroup("/orders").RequireAuthorization();
 

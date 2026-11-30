@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OrderService.Application.Orders;
+using OrderService.Infrastructure.Security;
 
 namespace OrderService.Infrastructure.Outbox;
 
@@ -15,10 +16,13 @@ public static class OutboxServiceCollectionExtensions
         if (!Uri.TryCreate(baseAddress, UriKind.Absolute, out var address))
             throw new InvalidOperationException($"{BaseAddressKey} is missing or not an absolute URI.");
 
+        var apiKey = ServiceApiKey.ReadRequired(configuration);
+
         services.AddHttpClient(ShippingOutboxHandler.HttpClientName, client =>
         {
             client.BaseAddress = address;
             client.Timeout = TimeSpan.FromSeconds(5);
+            client.DefaultRequestHeaders.Add(ServiceApiKey.HeaderName, apiKey);
         });
 
         AddHandler(services, OutboxMessageTypes.OrderCreated);

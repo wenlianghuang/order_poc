@@ -9,6 +9,7 @@
 #   DEPLOY_PATH         optional directory on the server. Default is $HOME/order-poc
 #   POSTGRES_PASSWORD
 #   AUTH_SIGNING_KEY    at least 32 bytes. Do not use ';' in the password; it is placed in the Npgsql connection string.
+#   SERVICE_AUTH_API_KEY  shared X-Api-Key for Order ↔ Shipment. At least 16 bytes.
 #
 # The server needs Docker Compose (`docker compose` or `docker-compose`). Postgres stays on the private network.
 # A v* tag deploys that tag after both images publish. Manual run deploys an existing tag.
@@ -60,6 +61,7 @@ jobs:
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           AUTH_SIGNING_KEY: ${{ secrets.AUTH_SIGNING_KEY }}
+          SERVICE_AUTH_API_KEY: ${{ secrets.SERVICE_AUTH_API_KEY }}
           IMAGE_TAG: ${{ inputs.image_tag }}
           IMAGE_OWNER: ${{ github.repository_owner }}
           ENV_FILE: ${{ runner.temp }}/prod.env
@@ -71,6 +73,7 @@ jobs:
 
           password = os.environ.get("POSTGRES_PASSWORD", "")
           key = os.environ.get("AUTH_SIGNING_KEY", "")
+          api_key = os.environ.get("SERVICE_AUTH_API_KEY", "")
           tag = os.environ["IMAGE_TAG"]
           owner = os.environ["IMAGE_OWNER"].lower()
           unsafe = set("$#\"'\\ \t\r\n")
@@ -82,6 +85,10 @@ jobs:
               sys.exit("AUTH_SIGNING_KEY must be at least 32 bytes")
           if any(char in unsafe for char in key):
               sys.exit("AUTH_SIGNING_KEY cannot contain '$', quotes, spaces, or newlines")
+          if len(api_key.encode("utf-8")) < 16:
+              sys.exit("SERVICE_AUTH_API_KEY must be at least 16 bytes")
+          if any(char in unsafe for char in api_key):
+              sys.exit("SERVICE_AUTH_API_KEY cannot contain '$', quotes, spaces, or newlines")
           if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", tag):
               sys.exit("image tag is empty or contains unsupported characters")
 
@@ -94,6 +101,7 @@ jobs:
               "AUTH_AUDIENCE=OrderService",
               "AUTH_SIGNING_KEY=" + key,
               "AUTH_TOKEN_LIFETIME_MINUTES=60",
+              "SERVICE_AUTH_API_KEY=" + api_key,
               f"ORDER_IMAGE=ghcr.io/{owner}/order-poc-order:{tag}",
               f"SHIPMENT_IMAGE=ghcr.io/{owner}/order-poc-shipment:{tag}",
           ]

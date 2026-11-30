@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using OrderService.Api.Auth;
+using OrderService.Infrastructure.Security;
 
 namespace OrderService.Api.OpenApi;
 
@@ -13,6 +15,7 @@ public static class OpenApiExtensions
         {
             options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
             options.AddOperationTransformer<BearerSecurityRequirementTransformer>();
+            options.AddOperationTransformer<ApiKeySecurityRequirementTransformer>();
         });
 
         return services;
@@ -50,16 +53,21 @@ public static class OpenApiExtensions
             };
 
             document.Components ??= new OpenApiComponents();
-            document.Components.SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme>
+            document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+            document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
             {
-                ["Bearer"] = new OpenApiSecurityScheme
-                {
-                    Type = SecuritySchemeType.Http,
-                    Scheme = "bearer",
-                    In = ParameterLocation.Header,
-                    BearerFormat = "JWT",
-                    Description = "Paste the token returned by POST /login. Leave off the Bearer prefix."
-                }
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                In = ParameterLocation.Header,
+                BearerFormat = "JWT",
+                Description = "Paste the token returned by POST /login. Leave off the Bearer prefix."
+            };
+            document.Components.SecuritySchemes["ApiKey"] = new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.ApiKey,
+                Name = ServiceApiKey.HeaderName,
+                In = ParameterLocation.Header,
+                Description = "Shared service key from ServiceAuth:ApiKey. Used by ShipmentService for fulfillment."
             };
         }
     }
@@ -82,6 +90,29 @@ public static class OpenApiExtensions
             operation.Security.Add(new OpenApiSecurityRequirement
             {
                 [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = []
+            });
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class ApiKeySecurityRequirementTransformer : IOpenApiOperationTransformer
+    {
+        public Task TransformAsync(
+            OpenApiOperation operation,
+            OpenApiOperationTransformerContext context,
+            CancellationToken cancellationToken)
+        {
+            var requiresApiKey = context.Description.ActionDescriptor.EndpointMetadata
+                .Contains(ServiceAuthExtensions.RequireApiKeyMetadata);
+
+            if (!requiresApiKey)
+                return Task.CompletedTask;
+
+            operation.Security ??= [];
+            operation.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("ApiKey", context.Document)] = []
             });
 
             return Task.CompletedTask;
