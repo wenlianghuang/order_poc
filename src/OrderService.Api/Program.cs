@@ -53,7 +53,7 @@ app.Use(async (context, next) =>
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/deploy-check", () => Results.Text("deploy-check: green-dot3", "text/plain"));
+app.MapGet("/deploy-check", () => Results.Text("deploy-check: green-dot3qq", "text/plain"));
 app.MapAuthEndpoints();
 app.MapOrderEndpoints();
 
