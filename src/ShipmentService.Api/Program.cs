@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ShipmentService.Endpoints;
+using ShipmentService.Observability;
 using ShipmentService.Outbox;
 using ShipmentService.Persistence;
 using ShipmentService.Security;
@@ -33,6 +34,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseCorrelationId();
 app.Use(async (context, next) =>
 {
     try
@@ -49,6 +51,7 @@ app.Use(async (context, next) =>
     }
 });
 
+app.MapObservabilityEndpoints();
 app.MapShipmentEndpoints();
 
 await using (var scope = app.Services.CreateAsyncScope())

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
+using OrderService.Infrastructure.Observability;
 using OrderService.Infrastructure.Outbox;
 
 namespace OrderService.Infrastructure.Tests.Outbox;
@@ -19,6 +20,9 @@ public sealed class ShippingOutboxHandlerTests
         Assert.NotNull(stub.Request);
         Assert.Equal(HttpMethod.Post, stub.Request.Method);
         Assert.Equal(new Uri("http://localhost:5065/shipments"), stub.Request.RequestUri);
+        Assert.Equal(
+            notification.MessageId.ToString("D"),
+            Assert.Single(stub.Request.Headers.GetValues(CorrelationId.HeaderName)));
         var json = stub.Body;
         Assert.NotNull(json);
         using var body = JsonDocument.Parse(json);
@@ -73,7 +77,8 @@ public sealed class ShippingOutboxHandlerTests
 
     private static ShippingOutboxHandler Handler(StubHandler stub)
     {
-        var client = new HttpClient(stub) { BaseAddress = new Uri("http://localhost:5065") };
+        var pipeline = new CorrelationIdDelegatingHandler { InnerHandler = stub };
+        var client = new HttpClient(pipeline) { BaseAddress = new Uri("http://localhost:5065") };
         return new ShippingOutboxHandler(
             "OrderPaid",
             new SingleClientFactory(client),

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
+using ShipmentService.Observability;
 using ShipmentService.Shipments;
 
 namespace ShipmentService.Outbox;
@@ -32,18 +33,28 @@ public sealed class OrderFulfillmentHandler : IFulfillmentHandler
             _ => throw new InvalidOperationException($"No fulfillment for outbox type {Type}.")
         };
 
-        var client = _httpClients.CreateClient(HttpClientName);
-        var response = await client.PostAsJsonAsync(
-            $"/orders/{orderId}/fulfillment",
-            new FulfillmentUpdate(fulfillment),
-            cancellationToken);
-        response.EnsureSuccessStatusCode();
+        using var _ = CorrelationId.Push(notice.MessageId.ToString("D"));
+        using (_logger.BeginScope(new Dictionary<string, object>
+        {
+            [CorrelationId.LogScopeKey] = notice.MessageId.ToString("D"),
+            ["OrderId"] = orderId,
+            ["MessageId"] = notice.MessageId,
+            ["MessageType"] = notice.Type
+        }))
+        {
+            var client = _httpClients.CreateClient(HttpClientName);
+            var response = await client.PostAsJsonAsync(
+                $"/orders/{orderId}/fulfillment",
+                new FulfillmentUpdate(fulfillment),
+                cancellationToken);
+            response.EnsureSuccessStatusCode();
 
-        _logger.LogInformation(
-            "Processed fulfillment notice {MessageId} {Fulfillment} {OrderId}",
-            notice.MessageId,
-            fulfillment,
-            orderId);
+            _logger.LogInformation(
+                "Processed fulfillment notice {MessageId} {Fulfillment} {OrderId}",
+                notice.MessageId,
+                fulfillment,
+                orderId);
+        }
     }
 
     private sealed record FulfillmentUpdate(string Fulfillment);

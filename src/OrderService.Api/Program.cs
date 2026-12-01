@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OrderService.Api.Auth;
 using OrderService.Api.Endpoints;
+using OrderService.Api.Observability;
 using OrderService.Api.OpenApi;
 using OrderService.Application;
 using OrderService.Domain.Exceptions;
@@ -24,6 +25,7 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
     app.MapOrderServiceOpenApi();
 
+app.UseCorrelationId();
 app.Use(async (context, next) =>
 {
     try
@@ -57,6 +59,7 @@ app.Use(async (context, next) =>
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapObservabilityEndpoints();
 app.MapGet("/deploy-check", () => Results.Text("deploy-check: green-dot3qq", "text/plain"));
 app.MapAuthEndpoints();
 app.MapOrderEndpoints();

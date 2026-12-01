@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShipmentService.Observability;
 using ShipmentService.Outbox;
 using ShipmentService.Shipments;
 
@@ -21,6 +22,9 @@ public sealed class OrderFulfillmentHandlerTests
         Assert.NotNull(stub.Request);
         Assert.Equal(HttpMethod.Post, stub.Request.Method);
         Assert.Equal(new Uri($"http://localhost:5064/orders/{orderId}/fulfillment"), stub.Request.RequestUri);
+        Assert.Equal(
+            notice.MessageId.ToString("D"),
+            Assert.Single(stub.Request.Headers.GetValues(CorrelationId.HeaderName)));
         Assert.NotNull(stub.Body);
         using var body = JsonDocument.Parse(stub.Body);
         Assert.Equal(nameof(ShipmentStatus.Packed), body.RootElement.GetProperty("fulfillment").GetString());
@@ -52,7 +56,8 @@ public sealed class OrderFulfillmentHandlerTests
 
     private static OrderFulfillmentHandler Handler(string type, StubHandler stub)
     {
-        var client = new HttpClient(stub) { BaseAddress = new Uri("http://localhost:5064") };
+        var pipeline = new CorrelationIdDelegatingHandler { InnerHandler = stub };
+        var client = new HttpClient(pipeline) { BaseAddress = new Uri("http://localhost:5064") };
         return new OrderFulfillmentHandler(
             type,
             new SingleClientFactory(client),

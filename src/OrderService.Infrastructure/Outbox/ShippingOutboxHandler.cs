@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
+using OrderService.Infrastructure.Observability;
 
 namespace OrderService.Infrastructure.Outbox;
 
@@ -23,18 +24,28 @@ public sealed class ShippingOutboxHandler : IOutboxHandler
         if (!Guid.TryParse(notification.Payload, out var orderId))
             throw new InvalidOperationException($"Outbox payload is not an order id: {notification.Payload}");
 
-        var client = _httpClients.CreateClient(HttpClientName);
-        var response = await client.PostAsJsonAsync(
-            "/shipments",
-            new ShipmentDelivery(notification.MessageId, orderId, notification.Type),
-            cancellationToken);
-        response.EnsureSuccessStatusCode();
+        using var _ = CorrelationId.Push(notification.MessageId.ToString("D"));
+        using (_logger.BeginScope(new Dictionary<string, object>
+        {
+            [CorrelationId.LogScopeKey] = notification.MessageId.ToString("D"),
+            ["OrderId"] = orderId,
+            ["MessageId"] = notification.MessageId,
+            ["MessageType"] = notification.Type
+        }))
+        {
+            var client = _httpClients.CreateClient(HttpClientName);
+            var response = await client.PostAsJsonAsync(
+                "/shipments",
+                new ShipmentDelivery(notification.MessageId, orderId, notification.Type),
+                cancellationToken);
+            response.EnsureSuccessStatusCode();
 
-        _logger.LogInformation(
-            "Processed outbox message {MessageId} {MessageType} {Payload}",
-            notification.MessageId,
-            notification.Type,
-            notification.Payload);
+            _logger.LogInformation(
+                "Processed outbox message {MessageId} {MessageType} {OrderId}",
+                notification.MessageId,
+                notification.Type,
+                orderId);
+        }
     }
 
     private sealed record ShipmentDelivery(Guid MessageId, Guid OrderId, string Type);

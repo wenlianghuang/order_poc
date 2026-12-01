@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ShipmentService.Observability;
 using ShipmentService.Security;
 using ShipmentService.Shipments;
 
@@ -18,12 +19,13 @@ public static class FulfillmentServiceCollectionExtensions
 
         var apiKey = ServiceApiKey.ReadRequired(configuration);
 
+        services.AddTransient<CorrelationIdDelegatingHandler>();
         services.AddHttpClient(OrderFulfillmentHandler.HttpClientName, client =>
         {
             client.BaseAddress = address;
             client.Timeout = TimeSpan.FromSeconds(5);
             client.DefaultRequestHeaders.Add(ServiceApiKey.HeaderName, apiKey);
-        });
+        }).AddHttpMessageHandler<CorrelationIdDelegatingHandler>();
 
         AddHandler(services, FulfillmentNoticeTypes.Pending);
         AddHandler(services, FulfillmentNoticeTypes.Packed);
