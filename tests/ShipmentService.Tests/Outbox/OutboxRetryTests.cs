@@ -44,6 +44,36 @@ public sealed class OutboxRetryTests
         Assert.Equal(now, message.DeadLetteredAtUtc);
     }
 
+    [Fact]
+    public void TryPrepareReplay_resets_a_dead_lettered_message()
+    {
+        var createdAt = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        var now = createdAt.AddMinutes(10);
+        var message = Message(createdAt);
+        message.AttemptCount = OutboxRetry.MaxAttempts;
+        message.LastError = "order unavailable";
+        message.DeadLetteredAtUtc = createdAt.AddMinutes(5);
+
+        Assert.True(OutboxRetry.TryPrepareReplay(message, now));
+
+        Assert.Equal(0, message.AttemptCount);
+        Assert.Null(message.DeadLetteredAtUtc);
+        Assert.Equal(now, message.AvailableAtUtc);
+        Assert.Equal("order unavailable", message.LastError);
+    }
+
+    [Fact]
+    public void TryPrepareReplay_rejects_messages_that_are_not_dead_lettered()
+    {
+        var now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        var pending = Message(now);
+        var processed = Message(now);
+        processed.ProcessedAtUtc = now;
+
+        Assert.False(OutboxRetry.TryPrepareReplay(pending, now));
+        Assert.False(OutboxRetry.TryPrepareReplay(processed, now));
+    }
+
     private static ShipmentOutboxMessage Message(DateTime createdAtUtc) => new()
     {
         Id = Guid.NewGuid(),

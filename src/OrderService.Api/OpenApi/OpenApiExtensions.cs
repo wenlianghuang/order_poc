@@ -67,7 +67,7 @@ public static class OpenApiExtensions
                 Type = SecuritySchemeType.ApiKey,
                 Name = ServiceApiKey.HeaderName,
                 In = ParameterLocation.Header,
-                Description = "Shared service key from ServiceAuth:ApiKey. Used by ShipmentService for fulfillment."
+                Description = "Shared service key from ServiceAuth:ApiKey. Used for fulfillment and outbox dead-letter ops."
             };
         }
     }

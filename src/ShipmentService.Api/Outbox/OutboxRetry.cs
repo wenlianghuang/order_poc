@@ -38,6 +38,19 @@ public static class OutboxRetry
         message.AvailableAtUtc = NextAvailableAtUtc(message.AttemptCount, utcNow);
     }
 
+    public static bool TryPrepareReplay(ShipmentOutboxMessage message, DateTime utcNow)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        if (message.ProcessedAtUtc is not null || message.DeadLetteredAtUtc is null)
+            return false;
+
+        message.AttemptCount = 0;
+        message.DeadLetteredAtUtc = null;
+        message.AvailableAtUtc = utcNow;
+        return true;
+    }
+
     public static string TruncateError(string? error)
     {
         if (string.IsNullOrWhiteSpace(error))

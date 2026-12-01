@@ -53,6 +53,7 @@ app.Use(async (context, next) =>
 
 app.MapObservabilityEndpoints();
 app.MapShipmentEndpoints();
+app.MapOutboxEndpoints();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
