@@ -13,5 +13,6 @@
     <Project Path="tests/OrderService.Infrastructure.Tests/OrderService.Infrastructure.Tests.csproj" />
     <Project Path="tests/ShipmentService.Api.Tests/ShipmentService.Api.Tests.csproj" />
     <Project Path="tests/ShipmentService.Tests/ShipmentService.Tests.csproj" />
+    <Project Path="tests/Services.Integration.Tests/Services.Integration.Tests.csproj" />
   </Folder>
 </Solution>

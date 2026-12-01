@@ -31,6 +31,7 @@ public static class OutboxServiceCollectionExtensions
         AddHandler(services, OutboxMessageTypes.OrderPaid);
         AddHandler(services, OutboxMessageTypes.OrderCancelled);
         services.AddScoped<OutboxDispatcher>();
+        services.AddSingleton<OutboxProcessor>();
         return services;
     }
 
