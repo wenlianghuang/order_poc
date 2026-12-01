@@ -14,9 +14,10 @@ public sealed class OutboxDispatcherTests
         var first = Notification("OrderCreated");
         var second = Notification("OrderPaid");
 
-        var processed = await dispatcher.DispatchAsync([first, second], CancellationToken.None);
+        var result = await dispatcher.DispatchAsync([first, second], CancellationToken.None);
 
-        Assert.Equal([first.MessageId, second.MessageId], processed);
+        Assert.Equal([first.MessageId, second.MessageId], result.ProcessedIds);
+        Assert.Empty(result.Failures);
         Assert.Equal(first, Assert.Single(created.Received));
         Assert.Equal(second, Assert.Single(paid.Received));
     }
@@ -29,9 +30,12 @@ public sealed class OutboxDispatcherTests
         var unknown = Notification("OrderShipped");
         var known = Notification("OrderCreated");
 
-        var processed = await dispatcher.DispatchAsync([unknown, known], CancellationToken.None);
+        var result = await dispatcher.DispatchAsync([unknown, known], CancellationToken.None);
 
-        Assert.Equal([known.MessageId], processed);
+        Assert.Equal([known.MessageId], result.ProcessedIds);
+        var failure = Assert.Single(result.Failures);
+        Assert.Equal(unknown.MessageId, failure.MessageId);
+        Assert.Contains("OrderShipped", failure.Error);
         Assert.Equal(known, Assert.Single(created.Received));
     }
 
@@ -47,9 +51,12 @@ public sealed class OutboxDispatcherTests
         var failed = Notification("OrderCreated");
         var succeeded = Notification("OrderPaid");
 
-        var processed = await dispatcher.DispatchAsync([failed, succeeded], CancellationToken.None);
+        var result = await dispatcher.DispatchAsync([failed, succeeded], CancellationToken.None);
 
-        Assert.Equal([succeeded.MessageId], processed);
+        Assert.Equal([succeeded.MessageId], result.ProcessedIds);
+        var failure = Assert.Single(result.Failures);
+        Assert.Equal(failed.MessageId, failure.MessageId);
+        Assert.Equal("delivery failed", failure.Error);
         Assert.Equal(failed, Assert.Single(created.Received));
         Assert.Equal(succeeded, Assert.Single(paid.Received));
     }

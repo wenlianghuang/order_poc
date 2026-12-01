@@ -18,29 +18,36 @@ public sealed class FulfillmentDispatcher
         }
     }
 
-    public async Task<IReadOnlyList<Guid>> DispatchAsync(
+    public async Task<FulfillmentDispatchResult> DispatchAsync(
         IReadOnlyList<FulfillmentNotice> pending,
         CancellationToken cancellationToken)
     {
         var processed = new List<Guid>();
+        var failures = new List<FulfillmentDispatchFailure>();
         foreach (var notice in pending)
         {
-            if (await TryDispatchAsync(notice, cancellationToken))
+            var failure = await TryDispatchAsync(notice, cancellationToken);
+            if (failure is null)
                 processed.Add(notice.MessageId);
+            else
+                failures.Add(failure);
         }
 
-        return processed;
+        return new FulfillmentDispatchResult(processed, failures);
     }
 
-    private async Task<bool> TryDispatchAsync(FulfillmentNotice notice, CancellationToken cancellationToken)
+    private async Task<FulfillmentDispatchFailure?> TryDispatchAsync(
+        FulfillmentNotice notice,
+        CancellationToken cancellationToken)
     {
         if (!_handlers.TryGetValue(notice.Type, out var handler))
         {
+            var error = $"No handler for fulfillment notice type {notice.Type}.";
             _logger.LogError(
                 "No handler for fulfillment notice {MessageId} {MessageType}",
                 notice.MessageId,
                 notice.Type);
-            return false;
+            return new FulfillmentDispatchFailure(notice.MessageId, error);
         }
 
         try
@@ -58,9 +65,9 @@ public sealed class FulfillmentDispatcher
                 "Fulfillment handler failed for {MessageId} {MessageType}",
                 notice.MessageId,
                 notice.Type);
-            return false;
+            return new FulfillmentDispatchFailure(notice.MessageId, exception.Message);
         }
 
-        return true;
+        return null;
     }
 }

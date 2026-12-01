@@ -54,9 +54,14 @@ public sealed class OutboxWorker : BackgroundService
         await using var scope = _scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var dispatcher = scope.ServiceProvider.GetRequiredService<OutboxDispatcher>();
+        var now = DateTime.UtcNow;
         var pending = await db.OutboxMessages
-            .Where(message => message.ProcessedAtUtc == null)
-            .OrderBy(message => message.CreatedAtUtc)
+            .Where(message =>
+                message.ProcessedAtUtc == null
+                && message.DeadLetteredAtUtc == null
+                && message.AvailableAtUtc <= now)
+            .OrderBy(message => message.AvailableAtUtc)
+            .ThenBy(message => message.CreatedAtUtc)
             .Take(20)
             .ToListAsync(stoppingToken);
 
@@ -66,19 +71,33 @@ public sealed class OutboxWorker : BackgroundService
         var notifications = pending
             .Select(message => new OutboxNotification(message.Id, message.Type, message.Payload))
             .ToArray();
-        var processedIds = (await dispatcher.DispatchAsync(notifications, stoppingToken)).ToHashSet();
-        if (processedIds.Count == 0)
-            return new OutboxBatch(0, pending.Count);
-
+        var result = await dispatcher.DispatchAsync(notifications, stoppingToken);
+        var processedIds = result.ProcessedIds.ToHashSet();
         var processedAtUtc = DateTime.UtcNow;
+
         foreach (var message in pending)
         {
             if (processedIds.Contains(message.Id))
                 message.ProcessedAtUtc = processedAtUtc;
         }
 
+        foreach (var failure in result.Failures)
+        {
+            var message = pending.First(item => item.Id == failure.MessageId);
+            OutboxRetry.RegisterFailure(message, failure.Error, processedAtUtc);
+            if (message.DeadLetteredAtUtc is not null)
+            {
+                _logger.LogError(
+                    "Outbox message dead-lettered {MessageId} {MessageType} after {AttemptCount} attempts: {Error}",
+                    message.Id,
+                    message.Type,
+                    message.AttemptCount,
+                    message.LastError);
+            }
+        }
+
         await db.SaveChangesAsync(stoppingToken);
-        return new OutboxBatch(processedIds.Count, pending.Count - processedIds.Count);
+        return new OutboxBatch(processedIds.Count, result.Failures.Count);
     }
 
     private readonly record struct OutboxBatch(int Processed, int Deferred);

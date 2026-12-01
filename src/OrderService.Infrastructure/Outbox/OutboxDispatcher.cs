@@ -18,29 +18,36 @@ public sealed class OutboxDispatcher
         }
     }
 
-    public async Task<IReadOnlyList<Guid>> DispatchAsync(
+    public async Task<OutboxDispatchResult> DispatchAsync(
         IReadOnlyList<OutboxNotification> pending,
         CancellationToken cancellationToken)
     {
         var processed = new List<Guid>();
+        var failures = new List<OutboxDispatchFailure>();
         foreach (var notification in pending)
         {
-            if (await TryDispatchAsync(notification, cancellationToken))
+            var failure = await TryDispatchAsync(notification, cancellationToken);
+            if (failure is null)
                 processed.Add(notification.MessageId);
+            else
+                failures.Add(failure);
         }
 
-        return processed;
+        return new OutboxDispatchResult(processed, failures);
     }
 
-    private async Task<bool> TryDispatchAsync(OutboxNotification notification, CancellationToken cancellationToken)
+    private async Task<OutboxDispatchFailure?> TryDispatchAsync(
+        OutboxNotification notification,
+        CancellationToken cancellationToken)
     {
         if (!_handlers.TryGetValue(notification.Type, out var handler))
         {
+            var error = $"No handler for outbox message type {notification.Type}.";
             _logger.LogError(
                 "No handler for outbox message {MessageId} {MessageType}",
                 notification.MessageId,
                 notification.Type);
-            return false;
+            return new OutboxDispatchFailure(notification.MessageId, error);
         }
 
         try
@@ -58,9 +65,9 @@ public sealed class OutboxDispatcher
                 "Outbox handler failed for {MessageId} {MessageType}",
                 notification.MessageId,
                 notification.Type);
-            return false;
+            return new OutboxDispatchFailure(notification.MessageId, exception.Message);
         }
 
-        return true;
+        return null;
     }
 }

@@ -10,12 +10,15 @@ public sealed class ShipmentOutboxWriter : IShipmentOutbox
 
     public void Add(string type, string payload)
     {
+        var createdAtUtc = DateTime.UtcNow;
         _db.OutboxMessages.Add(new ShipmentOutboxMessage
         {
             Id = Guid.NewGuid(),
             Type = type,
             Payload = payload,
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = createdAtUtc,
+            AvailableAtUtc = createdAtUtc,
+            AttemptCount = 0
         });
     }
 }
