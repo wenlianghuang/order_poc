@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ShipmentService.Observability;
 using ShipmentService.Persistence;
 
 namespace ShipmentService.Outbox;
@@ -8,11 +9,16 @@ namespace ShipmentService.Outbox;
 public sealed class FulfillmentOutboxProcessor
 {
     private readonly IServiceScopeFactory _scopes;
+    private readonly OutboxMetrics _metrics;
     private readonly ILogger<FulfillmentOutboxProcessor> _logger;
 
-    public FulfillmentOutboxProcessor(IServiceScopeFactory scopes, ILogger<FulfillmentOutboxProcessor> logger)
+    public FulfillmentOutboxProcessor(
+        IServiceScopeFactory scopes,
+        OutboxMetrics metrics,
+        ILogger<FulfillmentOutboxProcessor> logger)
     {
         _scopes = scopes;
+        _metrics = metrics;
         _logger = logger;
     }
 
@@ -41,6 +47,7 @@ public sealed class FulfillmentOutboxProcessor
         var result = await dispatcher.DispatchAsync(notices, cancellationToken);
         var processedIds = result.ProcessedIds.ToHashSet();
         var processedAtUtc = DateTime.UtcNow;
+        var deadLettered = 0;
 
         foreach (var message in pending)
         {
@@ -54,6 +61,7 @@ public sealed class FulfillmentOutboxProcessor
             OutboxRetry.RegisterFailure(message, failure.Error, processedAtUtc);
             if (message.DeadLetteredAtUtc is not null)
             {
+                deadLettered++;
                 _logger.LogError(
                     "Fulfillment notice dead-lettered {MessageId} {MessageType} after {AttemptCount} attempts: {Error}",
                     message.Id,
@@ -64,6 +72,9 @@ public sealed class FulfillmentOutboxProcessor
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        _metrics.RecordProcessed(processedIds.Count);
+        _metrics.RecordFailed(result.Failures.Count);
+        _metrics.RecordDeadLettered(deadLettered);
         return new FulfillmentBatchResult(processedIds.Count, result.Failures.Count);
     }
 }

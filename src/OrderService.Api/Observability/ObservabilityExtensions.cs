@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 using OrderService.Infrastructure.Observability;
 using OrderService.Infrastructure.Persistence;
 
@@ -52,6 +53,38 @@ public static class ObservabilityExtensions
             return ready
                 ? Results.Text("Ready", "text/plain")
                 : Results.Text("NotReady", "text/plain", statusCode: StatusCodes.Status503ServiceUnavailable);
+        });
+        endpoints.MapGet("/metrics", async (
+            AppDbContext db,
+            OutboxMetrics metrics,
+            CancellationToken cancellationToken) =>
+        {
+            var snapshot = metrics.Snapshot();
+            var now = DateTime.UtcNow;
+            var pendingCreatedAt = await db.OutboxMessages
+                .Where(message => message.ProcessedAtUtc == null && message.DeadLetteredAtUtc == null)
+                .Select(message => (DateTime?)message.CreatedAtUtc)
+                .ToListAsync(cancellationToken);
+            var deadLetterCount = await db.OutboxMessages
+                .CountAsync(message => message.DeadLetteredAtUtc != null, cancellationToken);
+            var oldestCreatedAt = pendingCreatedAt.Count == 0
+                ? (DateTime?)null
+                : pendingCreatedAt.Min();
+
+            return Results.Json(new
+            {
+                outbox = new
+                {
+                    processedTotal = snapshot.ProcessedTotal,
+                    failedTotal = snapshot.FailedTotal,
+                    deadLetteredTotal = snapshot.DeadLetteredTotal,
+                    pendingCount = pendingCreatedAt.Count,
+                    deadLetterCount,
+                    oldestPendingAgeSeconds = oldestCreatedAt is null
+                        ? (double?)null
+                        : Math.Max(0, (now - oldestCreatedAt.Value).TotalSeconds)
+                }
+            });
         });
 
         return endpoints;

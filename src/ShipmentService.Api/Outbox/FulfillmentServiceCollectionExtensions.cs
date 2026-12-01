@@ -31,6 +31,7 @@ public static class FulfillmentServiceCollectionExtensions
         AddHandler(services, FulfillmentNoticeTypes.Packed);
         AddHandler(services, FulfillmentNoticeTypes.Shipped);
         services.AddScoped<FulfillmentDispatcher>();
+        services.AddSingleton<OutboxMetrics>();
         services.AddSingleton<FulfillmentOutboxProcessor>();
         return services;
     }

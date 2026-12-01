@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using OrderService.Infrastructure.Observability;
 using OrderService.Infrastructure.Persistence;
 
 namespace OrderService.Infrastructure.Outbox;
@@ -8,11 +9,16 @@ namespace OrderService.Infrastructure.Outbox;
 public sealed class OutboxProcessor
 {
     private readonly IServiceScopeFactory _scopes;
+    private readonly OutboxMetrics _metrics;
     private readonly ILogger<OutboxProcessor> _logger;
 
-    public OutboxProcessor(IServiceScopeFactory scopes, ILogger<OutboxProcessor> logger)
+    public OutboxProcessor(
+        IServiceScopeFactory scopes,
+        OutboxMetrics metrics,
+        ILogger<OutboxProcessor> logger)
     {
         _scopes = scopes;
+        _metrics = metrics;
         _logger = logger;
     }
 
@@ -41,6 +47,7 @@ public sealed class OutboxProcessor
         var result = await dispatcher.DispatchAsync(notifications, cancellationToken);
         var processedIds = result.ProcessedIds.ToHashSet();
         var processedAtUtc = DateTime.UtcNow;
+        var deadLettered = 0;
 
         foreach (var message in pending)
         {
@@ -54,6 +61,7 @@ public sealed class OutboxProcessor
             OutboxRetry.RegisterFailure(message, failure.Error, processedAtUtc);
             if (message.DeadLetteredAtUtc is not null)
             {
+                deadLettered++;
                 _logger.LogError(
                     "Outbox message dead-lettered {MessageId} {MessageType} after {AttemptCount} attempts: {Error}",
                     message.Id,
@@ -64,6 +72,9 @@ public sealed class OutboxProcessor
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        _metrics.RecordProcessed(processedIds.Count);
+        _metrics.RecordFailed(result.Failures.Count);
+        _metrics.RecordDeadLettered(deadLettered);
         return new OutboxBatchResult(processedIds.Count, result.Failures.Count);
     }
 }
