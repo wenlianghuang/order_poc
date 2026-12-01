@@ -6,12 +6,14 @@ using OrderService.Application;
 using OrderService.Domain.Exceptions;
 using OrderService.Infrastructure;
 using OrderService.Infrastructure.Outbox;
+using OrderService.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddHostedService<OutboxWorker>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddJwtAuth(builder.Configuration);
 builder.Services.AddServiceAuth(builder.Configuration);
 builder.Services.AddOrderServiceOpenApi();
@@ -58,6 +60,17 @@ app.MapGet("/deploy-check", () => Results.Text("deploy-check: green-dot3qq", "te
 app.MapAuthEndpoints();
 app.MapOrderEndpoints();
 
-await app.Services.ApplyMigrationsAsync();
+if (app.Environment.IsEnvironment("Testing"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.EnsureCreatedAsync();
+}
+else
+{
+    await app.Services.ApplyMigrationsAsync();
+}
 
 app.Run();
+
+public partial class Program;

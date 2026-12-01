@@ -17,7 +17,8 @@ builder.Services.AddScoped<IShipmentOutbox, ShipmentOutboxWriter>();
 builder.Services.AddScoped<ShipmentAppService>();
 builder.Services.AddServiceAuth(builder.Configuration);
 builder.Services.AddFulfillmentProcessing(builder.Configuration);
-builder.Services.AddHostedService<FulfillmentOutboxWorker>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<FulfillmentOutboxWorker>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -53,7 +54,12 @@ app.MapShipmentEndpoints();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ShipmentDbContext>();
-    await db.Database.MigrateAsync();
+    if (app.Environment.IsEnvironment("Testing"))
+        await db.Database.EnsureCreatedAsync();
+    else
+        await db.Database.MigrateAsync();
 }
 
 app.Run();
+
+public partial class Program;

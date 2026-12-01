@@ -1,6 +1,6 @@
 # CI/CD and GHCR Deploy
 
-這份說明對著現在的 workflow。`.github/workflows/ci.yml` 負責建置、測試、把映像推上 GitHub Container Registry（GHCR）。推上 `main` 之後，`.github/workflows/deploy-local.yml` 在這台 Mac 上把映像拉下來並啟動。`.github/workflows/deploy.yml` 仍是另一條路：用 SSH 更新一台別的機器，只有推 `v*` 標籤時才會走。
+這份說明對著現在的 workflow。`.github/workflows/ci.yml` 負責建置、測試、把映像推上 GitHub Container Registry（GHCR）。推上 `main` 之後，`.github/workflows/deploy-local.yml` 在這台 Mac 上把映像拉下來並啟動。`.github/workflows/deploy.yml` 仍是另一條路：用 SSH 更新一台別的機器，只有推 `v*` 標籤時才會走。本機怎麼理解服務、服務間 API key、以及怎麼手動跑單元測試，見 `docs/教學手冊.md`。
 
 GHCR 是映像的倉庫。這台機器只拉已經推上去的映像來跑，不在部署當下編譯。映像的可見性跟著倉庫走；部署當下 Actions 用自己的 token 登入 GHCR，私有映像一樣拉得到。
 
@@ -228,4 +228,4 @@ Postgres 的資料在 Docker volume `orderservice-pg`。同一台機器再部署
 
 `deploy.yml` 用 secret 組出 `.env`，再用 SSH 把檔案放到 `DEPLOY_PATH`，然後執行 `up.sh`。`up.sh` 做四件事：用這次 Actions 的 token 登入 `ghcr.io`、`pull` 兩個映像、`up -d`、登出。
 
-伺服器上的 `.env` 由 workflow 產生，不會上傳倉庫裡的 `.env.prod`。`.env.prod` 只是本機對照 GHCR 映像名稱用的範本。
+伺服器上的 `.env` 由 workflow 產生，不會上傳倉庫裡的 `.env.prod`。`.env.prod` 只是本機對照用的範本（映像名稱、以及應出現哪些變數，包含 `SERVICE_AUTH_API_KEY`）。真正給 `docker-compose.prod.yml` 用的密鑰放在 `~/order-poc/.env` 或遠端 workflow 寫出的 `.env`，不要把正式密鑰當成要分享的內容。

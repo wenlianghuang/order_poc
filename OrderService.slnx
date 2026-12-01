@@ -7,9 +7,11 @@
     <Project Path="src/ShipmentService.Api/ShipmentService.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/OrderService.Api.Tests/OrderService.Api.Tests.csproj" />
     <Project Path="tests/OrderService.Application.Tests/OrderService.Application.Tests.csproj" />
     <Project Path="tests/OrderService.Domain.Tests/OrderService.Domain.Tests.csproj" />
     <Project Path="tests/OrderService.Infrastructure.Tests/OrderService.Infrastructure.Tests.csproj" />
+    <Project Path="tests/ShipmentService.Api.Tests/ShipmentService.Api.Tests.csproj" />
     <Project Path="tests/ShipmentService.Tests/ShipmentService.Tests.csproj" />
   </Folder>
 </Solution>
