@@ -20,6 +20,7 @@ builder.Services.AddServiceAuth(builder.Configuration);
 builder.Services.AddFulfillmentProcessing(builder.Configuration);
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<FulfillmentOutboxWorker>();
+builder.Services.AddShipmentServiceTracing(builder.Environment);
 builder.Services.AddOpenApi();
 
 var app = builder.Build();

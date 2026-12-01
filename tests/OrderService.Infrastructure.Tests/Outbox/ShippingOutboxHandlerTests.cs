@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -8,6 +9,30 @@ namespace OrderService.Infrastructure.Tests.Outbox;
 
 public sealed class ShippingOutboxHandlerTests
 {
+    [Fact]
+    public async Task HandleAsync_starts_an_outbox_activity()
+    {
+        Activity? started = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == OutboxTracing.SourceName,
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStarted = activity => started = activity
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var notification = new OutboxNotification(Guid.NewGuid(), "OrderPaid", Guid.NewGuid().ToString("D"));
+        var stub = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Created));
+        var handler = Handler(stub);
+
+        await handler.HandleAsync(notification, CancellationToken.None);
+
+        Assert.NotNull(started);
+        Assert.Equal("outbox.OrderPaid", started.OperationName);
+        Assert.Equal(notification.MessageId.ToString("D"), started.GetTagItem("messaging.message_id"));
+        Assert.Equal(notification.Payload, started.GetTagItem("order.id"));
+    }
+
     [Fact]
     public async Task HandleAsync_posts_the_order_event()
     {

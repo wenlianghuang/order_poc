@@ -17,9 +17,12 @@ public static class ObservabilityExtensions
                 : incoming.Trim();
 
             using var _ = CorrelationId.Push(correlationId);
+            Activity.Current?.SetTag("correlation.id", correlationId);
             context.Response.OnStarting(() =>
             {
                 context.Response.Headers[CorrelationId.HeaderName] = correlationId;
+                if (Activity.Current is { } activity)
+                    context.Response.Headers[OutboxTracing.TraceIdHeaderName] = activity.TraceId.ToString();
                 return Task.CompletedTask;
             });
 

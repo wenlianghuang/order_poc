@@ -18,6 +18,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddJwtAuth(builder.Configuration);
 builder.Services.AddServiceAuth(builder.Configuration);
+builder.Services.AddOrderServiceTracing(builder.Environment);
 builder.Services.AddOrderServiceOpenApi();
 
 var app = builder.Build();

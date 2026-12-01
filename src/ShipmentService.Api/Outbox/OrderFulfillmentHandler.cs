@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using ShipmentService.Observability;
@@ -33,7 +34,15 @@ public sealed class OrderFulfillmentHandler : IFulfillmentHandler
             _ => throw new InvalidOperationException($"No fulfillment for outbox type {Type}.")
         };
 
+        using var activity = OutboxTracing.Source.StartActivity($"outbox.{notice.Type}");
+        activity?.SetTag("messaging.message_id", notice.MessageId.ToString("D"));
+        activity?.SetTag("messaging.operation", "process");
+        activity?.SetTag("order.id", orderId.ToString("D"));
+        activity?.SetTag("outbox.type", notice.Type);
+        activity?.SetTag("fulfillment", fulfillment);
+
         using var _ = CorrelationId.Push(notice.MessageId.ToString("D"));
+        activity?.SetTag("correlation.id", notice.MessageId.ToString("D"));
         using (_logger.BeginScope(new Dictionary<string, object>
         {
             [CorrelationId.LogScopeKey] = notice.MessageId.ToString("D"),

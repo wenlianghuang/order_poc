@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using OrderService.Infrastructure.Observability;
@@ -24,7 +25,14 @@ public sealed class ShippingOutboxHandler : IOutboxHandler
         if (!Guid.TryParse(notification.Payload, out var orderId))
             throw new InvalidOperationException($"Outbox payload is not an order id: {notification.Payload}");
 
+        using var activity = OutboxTracing.Source.StartActivity($"outbox.{notification.Type}");
+        activity?.SetTag("messaging.message_id", notification.MessageId.ToString("D"));
+        activity?.SetTag("messaging.operation", "process");
+        activity?.SetTag("order.id", orderId.ToString("D"));
+        activity?.SetTag("outbox.type", notification.Type);
+
         using var _ = CorrelationId.Push(notification.MessageId.ToString("D"));
+        activity?.SetTag("correlation.id", notification.MessageId.ToString("D"));
         using (_logger.BeginScope(new Dictionary<string, object>
         {
             [CorrelationId.LogScopeKey] = notification.MessageId.ToString("D"),

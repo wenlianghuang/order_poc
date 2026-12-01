@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -9,6 +10,32 @@ namespace ShipmentService.Tests.Outbox;
 
 public sealed class OrderFulfillmentHandlerTests
 {
+    [Fact]
+    public async Task HandleAsync_starts_an_outbox_activity()
+    {
+        Activity? started = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == OutboxTracing.SourceName,
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStarted = activity => started = activity
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var orderId = Guid.NewGuid();
+        var notice = new FulfillmentNotice(Guid.NewGuid(), FulfillmentNoticeTypes.Packed, orderId.ToString("D"));
+        var stub = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        var handler = Handler(FulfillmentNoticeTypes.Packed, stub);
+
+        await handler.HandleAsync(notice, CancellationToken.None);
+
+        Assert.NotNull(started);
+        Assert.Equal("outbox.FulfillmentPacked", started.OperationName);
+        Assert.Equal(notice.MessageId.ToString("D"), started.GetTagItem("messaging.message_id"));
+        Assert.Equal(orderId.ToString("D"), started.GetTagItem("order.id"));
+        Assert.Equal(nameof(ShipmentStatus.Packed), started.GetTagItem("fulfillment"));
+    }
+
     [Fact]
     public async Task HandleAsync_posts_the_fulfillment_to_the_order()
     {
